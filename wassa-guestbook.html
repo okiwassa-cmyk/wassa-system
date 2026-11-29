@@ -10994,11 +10994,12 @@ async function saveQdBilling(){
     toast('✅ 明細を保存しました'+(isBuyout&&_rl?'（'+_rl+'）':''));
   }catch(e){toast('エラー: '+e.message);}
 }
-async function copyQuoteUrlFromDetail(){
-  var q=allQuotes.find(function(x){return x.id===currentEditId;});
+async function copyQuoteUrlFromDetail(quoteId){
+  var baseId=quoteId||currentEditId; // 受信箱からは見積IDを直接渡す
+  var q=allQuotes.find(function(x){return x.id===baseId;});
   if(!q){toast('見積もりが見つかりません');return;}
   // 貸切グループの全IDを取得（1室の場合も配列で処理）
-  var allIds=_quoteGroupMap[currentEditId]||[currentEditId];
+  var allIds=_quoteGroupMap[baseId]||[baseId];
   var isBuyout=allIds.length>1;
   try{
     var urls=[];
@@ -12659,6 +12660,7 @@ function ibxQuoteBlockHtml(m){
   h+='<div class="ibx-actions">'
     +'<button class="btn btn-ghost btn-sm" onclick="inboxMakeQuote('+m.id+')">'+(q?'見積を作り直す':'見積を作る')+'</button>'
     +(q?'<button class="btn btn-ghost btn-sm" onclick="openQuoteDetail('+q.id+')">見積を開く</button>'
+       +'<button class="btn btn-ghost btn-sm" onclick="copyQuoteUrlFromDetail('+q.id+')">🔗 見積URLをコピー</button>'
        +'<button class="btn btn-primary btn-sm" onclick="inboxReplyRegen('+m.id+',\'見積の金額と見積ページのリンクを入れてください\')">見積を下書きに入れる</button>':'')
     +'</div>';
   if(hr){
