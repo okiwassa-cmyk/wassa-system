@@ -12569,7 +12569,7 @@ function ibxReplyBoxHtml(m){
       +(r.draft_ai && r.draft_ai!==r.draft_text ? '<button class="btn btn-ghost btn-sm" onclick="inboxReplyRestore('+m.id+',\'ai\')">AI の最初の案に戻す</button>' : '')
       +'</div>'
       +'<div style="display:flex;gap:6px;margin-top:8px">'
-      +'<input type="text" id="ibx-regen-note" placeholder="直しの指示（例: もう少し短く／朝食付きで案内）" style="flex:1;min-width:0">'
+      +'<input type="text" id="ibx-regen-note" placeholder="決めたこと・直し（例: 水曜も受ける 124,000円／もう少し短く）" style="flex:1;min-width:0">'
       +'<button class="btn btn-ghost btn-sm" onclick="inboxReplyRegen('+m.id+')">作り直す</button></div>'
       +'<div class="ibx-meta" style="margin-top:6px">ここからは送信しません。コピーして、'+(m.channel==='line'?'LINE 公式アカウントの管理画面':'Gmail')+'に貼って送ってください。</div>';
   }
