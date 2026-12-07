@@ -5822,7 +5822,11 @@ async function autoSaveFoodRecords(silent){
       container.querySelectorAll('[data-food-field]').forEach(function(el){
         var field = el.getAttribute('data-food-field');
         var val = el.tagName === 'SELECT' ? el.value : el.value;
-        if(rec[field] !== val){ rec[field] = val; rec._dirty = true; }
+        var cur = rec[field];
+        // 区分の表示上の読み替え（空・ディナー→夕食）だけでは「変更あり」にしない
+        if(field === 'category' && (cur === 'ディナー' || !cur)) cur = '夕食';
+        // 空欄どうし（null と ''）も変更なし
+        if((cur || '') !== (val || '')){ rec[field] = val; rec._dirty = true; }
       });
     });
   }
@@ -5834,19 +5838,25 @@ async function autoSaveFoodRecords(silent){
   for(var i = 0; i < currentFoodRecords.length; i++){
     var r = currentFoodRecords[i];
     if(!r || !r.id) continue;
+    // 変えていない行は書き込まない。古い画面を開いたままの別端末（iPhone等）が
+    // 閉じる・タブ移動のついでに全行を保存し、PCで入れた内容を空で上書きしていた（2026/12 大村様）
+    if(!r._dirty) continue;
     try {
-      await sbPatch('food_records', r.id, {
+      var _saved = await sbPatch('food_records', r.id, {
         category:         r.category,
         served_date:      r.served_date,
         menu_name:        r.menu_name || null,
         meal_detail:      r.meal_detail || null,
         kids_meal_detail: r.kids_meal_detail || null
       });
+      // 0件更新＝その行がもう無い（別端末で作り直された等）。「保存しました」と出さない
+      if(!_saved || !_saved.length){ failed++; console.error('food save: row not found', r.id); continue; }
       currentFoodRecords[i]._dirty = false;
     } catch(e) { failed++; console.error('food save error', r.id, e); }
   }
-  if(failed) toast('⚠️ ' + failed + '件の保存に失敗しました');
-  else if(!silent || hadDirty) toast('✅ 食事内容を保存しました');
+  if(failed) toast('⚠️ ' + failed + '件の保存に失敗しました。予約を開き直してから、もう一度入力してください');
+  else if(hadDirty) toast('✅ 食事内容を保存しました');
+  else if(!silent) toast('変更はありません');
 }
 
 async function deleteFoodRecord(idx) {
