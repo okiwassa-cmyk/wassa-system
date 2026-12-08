@@ -3687,7 +3687,31 @@ async function findOrCreateCustomer(name, phone, email, forceNew){
   return null;
 }
 
+// 保存の重ね掛けを防ぐ。保存の途中に次の保存（ボタン連打・タブ移動・閉じる）が来ると、
+// 新規予約では1件目の登録が終わる前に2件目以降も「新規」として登録され、同じ予約が何件もできた
+// （2026/11/25 なかお様：電話中に止まっていた保存が一度に送られ13件）。
+// 保存中に来た分は覚えておき、終わってから1回だけやり直す。
+var _resSaving = false, _resSaveAgain = null;
 async function saveReservation(andClose, autoSave){
+  if(_resSaving){
+    _resSaveAgain = {
+      andClose: !!andClose || !!(_resSaveAgain && _resSaveAgain.andClose),
+      autoSave: !!autoSave && (!_resSaveAgain || !!_resSaveAgain.autoSave)
+    };
+    if(!autoSave) toast('保存中です…');
+    return;
+  }
+  _resSaving = true;
+  try{ await _saveReservationOnce(andClose, autoSave); }
+  finally{ _resSaving = false; }
+  var _again = _resSaveAgain; _resSaveAgain = null;
+  // 予約画面がもう閉じていれば、やり直さない（閉じた後の空のフォームで保存しないため）
+  var _resModal = document.getElementById('res-modal');
+  if(_again && _resModal && _resModal.classList.contains('open')){
+    return saveReservation(_again.andClose, _again.autoSave);
+  }
+}
+async function _saveReservationOnce(andClose, autoSave){
   // 食事タブが開いていれば先に保存（awaitで完了を待つ）
   var _foodPane=document.getElementById('pane-food');
   if(_foodPane&&_foodPane.classList.contains('active')&&(currentFoodRecords||[]).length>0){
@@ -3766,7 +3790,14 @@ async function saveReservation(andClose, autoSave){
         if(cust) payload.customer_id = cust.id;
       }
       var res=await sbPost('reservations',payload);
-      if(res&&res[0]){ allReservations.unshift(res[0]); savedResId=res[0].id; }
+      if(res&&res[0]){
+        allReservations.unshift(res[0]); savedResId=res[0].id;
+        // 登録できたら、この画面は「新規」ではなく今作った予約の編集にする。
+        // そうしないと次の保存（自動保存・もう一度押す）でまた新しい予約が作られる
+        currentEditId=savedResId;
+        if(payload.customer_id) _modalCustomerId=payload.customer_id;
+        var _delBtn=document.getElementById('del-res-btn'); if(_delBtn) _delBtn.style.display='';
+      }
     }
     // reservation_companionsを更新（既存削除→再登録）
     if(savedResId && editCompanions.length >= 0){
